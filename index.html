@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chef AI — Plataforma de Receitas Inteligentes</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Fonte Moderna -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        body { font-family: 'Plus Jakarta Sans', sans-serif; }
+        
+        /* Estilos e Animações Customizadas via CSS */
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .animate-fade-in-up {
+            animation: fadeInUp 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        /* Efeito de linha cortada suave nos ingredientes */
+        .check-item:checked + span {
+            text-decoration: line-through;
+            color: #94a3b8;
+            transition: all 0.3s ease;
+        }
+        
+        .check-item:not(:checked) + span {
+            text-decoration: none;
+            color: #334155;
+            transition: all 0.3s ease;
+        }
+
+        @media print {
+            body { background: white; color: black; }
+            header, footer, section:first-of-type, #placeholder-receita, .no-print {
+                display: none !important;
+            }
+            main { grid-template-cols: 1fr !important; display: block !important; max-w: 100% !important; padding: 0 !important; }
+            #resultado-container { border: none !important; box-shadow: none !important; display: block !important; animation: none !important; }
+            #resultado-container > div:first-child { background: white !important; color: black !important; border-bottom: 2px solid #000; padding: 0 0 10px 0 !important; }
+            #resultado-container > div:first-child h2 { color: black !important; }
+            #resultado-container > div:first-child .absolute { display: none !important; }
+            #resultado-container > div:first-child span { color: black !important; }
+            .bg-slate-50\/50, .bg-slate-50 { background: transparent !important; border: none !important; padding: 4px 0 !important; }
+            input[type="checkbox"] { display: none !important; }
+        }
+    </style>
+</head>
+<body class="bg-slate-100 min-h-screen flex flex-col justify-between text-slate-800 antialiased">
+
+    <div class="w-full">
+        <!-- Header Expandido com efeito sutil de degradê animado em hover -->
+        <header class="bg-gradient-to-r from-orange-600 via-amber-500 to-yellow-500 text-white py-8 px-6 shadow-md relative transition-all duration-500">
+            <div class="w-full max-w-[1600px] mx-auto flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                <div>
+                    <span class="inline-block bg-white/20 backdrop-blur-md text-[11px] font-bold tracking-widest uppercase px-3 py-1 rounded-md mb-2 animate-pulse">Painel do Chef v2.7</span>
+                    <h1 class="text-3xl font-extrabold tracking-tight drop-shadow-sm">🍳 Chef AI Gemini</h1>
+                    <p class="text-amber-100 text-sm mt-0.5">Otimize seus ingredientes e crie cardápios instantâneos com transições fluidas.</p>
+                </div>
+                <div class="bg-white/10 backdrop-blur-sm p-3 rounded-xl border border-white/10 hidden sm:block text-right transition-all duration-300 hover:bg-white/20">
+                    <p class="text-xs text-amber-200 font-semibold">Status do Servidor</p>
+                    <p class="text-sm font-bold text-white flex items-center justify-end gap-1.5 mt-0.5">
+                        <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping absolute inline-flex opacity-75"></span>
+                        <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-400"></span> Conectado à API
+                    </p>
+                </div>
+            </div>
+        </header>
+
+        <!-- Layout de Tela Inteira Otimizado -->
+        <main class="w-full max-w-[1600px] mx-auto p-4 md:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            
+            <!-- COLUNA DA ESQUERDA: Formulário e Controles -->
+            <section class="lg:col-span-4 bg-white p-5 md:p-6 rounded-2xl shadow-sm border border-slate-200/80 sticky top-6 transition-all duration-300 hover:shadow-md">
+                <div class="border-b border-slate-100 pb-4 mb-4">
+                    <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                        <span>🛒</span> Despensa Digital
+                    </h2>
+                    <p class="text-xs text-slate-500 mt-1">Insira os ingredientes disponíveis para começar a cozinhar.</p>
+                </div>
+                
+                <form id="recipe-form" onsubmit="gerarReceita(event)">
+                    <!-- Inputs Container -->
+                    <div id="inputs-container" class="space-y-3">
+                        <div class="relative transition-all duration-200 focus-within:scale-[1.01]">
+                            <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 text-xs font-bold text-slate-400 select-none">1</span>
+                            <input type="text" placeholder="Ex: Peito de Frango" required class="ingrediente-input w-full pl-9 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-amber-500 focus:bg-white focus:border-amber-500 focus:outline-none transition-all duration-300 text-sm font-medium shadow-inner">
+                        </div>
+                        <div class="relative transition-all duration-200 focus-within:scale-[1.01]">
+                            <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 text-xs font-bold text-slate-400 select-none">2</span>
+                            <input type="text" placeholder="Ex: Molho de Tomate" required class="ingrediente-input w-full pl-9 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-amber-500 focus:bg-white focus:border-amber-500 focus:outline-none transition-all duration-300 text-sm font-medium shadow-inner">
+                        </div>
+                        <div class="relative transition-all duration-200 focus-within:scale-[1.01]">
+                            <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 text-xs font-bold text-slate-400 select-none">3</span>
+                            <input type="text" placeholder="Ex: Queijo Muçarela" required class="ingrediente-input w-full pl-9 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-amber-500 focus:bg-white focus:border-amber-500 focus:outline-none transition-all duration-300 text-sm font-medium shadow-inner">
+                        </div>
+                    </div>
+
+                    <!-- Adicionar Ingrediente -->
+                    <button type="button" onclick="adicionarInput()" class="mt-4 w-full bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-600 hover:text-slate-900 font-semibold py-2.5 px-4 rounded-xl text-xs flex items-center justify-center gap-1.5 transition-all duration-300 active:scale-95 shadow-sm">
+                        <span class="transition-transform duration-300 hover:rotate-90">＋</span> Adicionar outro ingrediente
+                    </button>
+
+                    <!-- Ações Integradas -->
+                    <div class="mt-6 pt-4 border-t border-slate-100 flex gap-3">
+                        <button type="submit" id="btn-enviar" class="flex-1 bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white text-sm font-bold py-3 px-6 rounded-xl shadow-md shadow-orange-500/10 hover:shadow-orange-500/20 active:scale-[0.98] transform transition-all duration-200 flex justify-center items-center gap-2">
+                            <span>Gerar Receita</span>
+                            <div id="loading-spinner" class="hidden w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                        </button>
+                        
+                        <button type="button" onclick="reiniciarFormulario()" class="bg-slate-100 hover:bg-slate-200 text-slate-600 text-sm font-semibold py-3 px-4 rounded-xl transition-all duration-200 active:scale-95">
+                            Limpar
+                        </button>
+                    </div>
+                </form>
+
+                <!-- Container de Erro com transição de opacidade -->
+                <div id="error-message" class="hidden mt-4 p-4 bg-red-50 border border-red-200 text-red-700 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all duration-300 animate-bounce">
+                    <span>⚠️</span> <span id="error-text"></span>
+                </div>
+            </section>
+
+            <!-- COLUNA DA DIREITA: Área do Resultado da Receita -->
+            <section class="lg:col-span-8 h-full">
+                
+                <!-- Estado Inicial / Placeholder -->
+                <div id="placeholder-receita" class="bg-white p-12 rounded-2xl border-2 border-dashed border-slate-200 text-center flex flex-col items-center justify-center min-h-[415px] transition-all duration-500">
+                    <span class="text-5xl mb-4 transition-transform duration-700 hover:rotate-12 select-none">👩‍🍳</span>
+                    <h3 class="text-lg font-bold text-slate-700">Sua bancada está vazia</h3>
+                    <p class="text-sm text-slate-400 mt-1 max-w-sm mx-auto">Insira os ingredientes ao lado e clique em "Gerar Receita" para ver as instruções detalhadas aqui.</p>
+                </div>
+
+                <!-- Painel de Exibição do Resultado (ANIMADO) -->
+                <div id="resultado-container" class="hidden bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden mb-12 transform transition-all duration-500 hover:shadow-md">
+                    
+                    <!-- Banner Superior da Receita -->
+                    <div class="bg-slate-900 p-6 md:p-8 text-white relative overflow-hidden">
+                        <div class="absolute inset-0 bg-gradient-to-r from-orange-500/10 to-transparent pointer-events-none"></div>
+                        <div class="absolute top-4 right-4 bg-amber-500 text-xs font-bold px-3 py-1 rounded-md uppercase tracking-wide no-print animate-pulse">Exclusivo</div>
+                        <h2 id="rec-titulo" class="text-2xl md:text-3xl font-extrabold tracking-tight text-white max-w-[85%] drop-shadow"></h2>
+                        
+                        <!-- Badges Informativos -->
+                        <div class="flex flex-wrap gap-4 mt-4 text-xs text-slate-300">
+                            <div class="flex items-center gap-1.5 bg-white/10 px-3 py-1.5 rounded-lg border border-white/5 transition-all duration-300 hover:bg-white/20">
+                                <span>⏱️ Tempo de Preparo:</span> <span id="rec-tempo" class="text-white font-bold"></span>
+                            </div>
+                            <div class="flex items-center gap-1.5 bg-white/10 px-3 py-1.5 rounded-lg border border-white/5 transition-all duration-300 hover:bg-white/20">
+                                <span>🍽️ Rendimento Estimado:</span> <span id="rec-porcoes" class="text-white font-bold"></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- BARRA DE UTILITÁRIOS ANIMADA -->
+                    <div class="bg-slate-50 border-b border-slate-100 p-4 flex flex-wrap gap-2.5 items-center justify-end no-print">
+                        <button id="btn-copiar" onclick="copiarReceitaText()" class="bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 font-medium text-xs py-2 px-3.5 rounded-lg flex items-center gap-1.5 transform transition-all duration-200 active:scale-95 shadow-sm">
+                            📋 <span id="btn-copiar-text">Copiar Texto</span>
+                        </button>
+                        <button onclick="compartilharWhatsApp()" class="bg-[#25D366] hover:bg-[#20ba5a] hover:shadow-lg hover:shadow-emerald-500/10 text-white font-semibold text-xs py-2 px-3.5 rounded-lg flex items-center gap-1.5 transform transition-all duration-200 active:scale-95 shadow-sm">
+                            <svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24"><path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946C.06 5.348 5.405.003 12.022.003c3.201.002 6.212 1.248 8.477 3.517 2.266 2.268 3.507 5.28 3.505 8.484-.004 6.657-5.35 12.002-11.97 12.002-2.012-.002-3.992-.501-5.739-1.447L0 24zm6.59-4.846c1.6.95 3.188 1.449 4.825 1.451 5.436 0 9.86-4.42 9.864-9.858.002-2.634-1.013-5.11-2.861-6.961C16.628 1.936 14.152.921 11.514.921c-5.438 0-9.863 4.42-9.866 9.858-.002 1.714.452 3.39 1.311 4.869l-1.02 3.731 3.822-.998z"/></svg>
+                            WhatsApp
+                        </button>
+                        <button onclick="window.print()" class="bg-slate-800 hover:bg-slate-900 text-white font-medium text-xs py-2 px-3.5 rounded-lg flex items-center gap-1.5 transform transition-all duration-200 active:scale-95 shadow-sm">
+                            🖨️ Imprimir
+                        </button>
+                    </div>
+
+                    <!-- Conteúdo em Duas Colunas Internas -->
+                    <div class="p-6 md:p-8 grid grid-cols-1 md:grid-cols-12 gap-8">
+                        
+                        <!-- Subcoluna: Ingredientes com Animação Interativa de Checkbox -->
+                        <div class="md:col-span-4 border-b md:border-b-0 md:border-r border-slate-100 pb-6 md:pb-0 md:pr-6">
+                            <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-4 flex items-center gap-2">
+                                <span class="bg-amber-100 text-amber-800 text-[10px] p-1 rounded">📋</span> Checklist de Itens
+                            </h3>
+                            <ul id="rec-ingredientes" class="space-y-2.5 text-sm text-slate-600">
+                                <!-- Injetado via JS -->
+                            </ul>
+                        </div>
+
+                        <!-- Subcoluna: Modo de Preparo Passo a Passo -->
+                        <div class="md:col-span-8">
+                            <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-4 flex items-center gap-2">
+                                <span class="bg-orange-100 text-orange-800 text-[10px] p-1 rounded">👨‍🍳</span> Instruções de Preparo
+                            </h3>
+                            <ol id="rec-preparo" class="space-y-3 text-sm text-slate-600">
+                                <!-- Injetado via JS -->
+                            </ol>
+                        </div>
+
+                    </div>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- Rodapé -->
+    <footer class="bg-slate-900 text-slate-400 py-6 text-center text-xs mt-auto border-t border-slate-800 no-print">
+        <div class="w-full max-w-[1600px] mx-auto px-6 flex flex-col sm:flex-row justify-between items-center gap-3">
+            <p class="font-medium text-slate-300">© Plataforma de Cozinha Inteligente — Google Gemini AI 2026</p>
+            <p class="text-slate-500 max-w-sm sm:text-right">
+                Valide as instruções de segurança alimentares antes de iniciar os processos térmicos.
+            </p>
+        </div>
+    </footer>
+
+    <!-- JavaScript Lógico Interno Integrado -->
+    <script>
+        const API_URL = "https://geradoria-backend-cyan.vercel.app/generate"; 
+
+        const containerInputs = document.getElementById('inputs-container');
+        const spinner = document.getElementById('loading-spinner');
+        const btnEnviar = document.getElementById('btn-enviar');
+        const resultadoContainer = document.getElementById('resultado-container');
+        const placeholderReceita = document.getElementById('placeholder-receita');
+        const errorContainer = document.getElementById('error-message');
+        const errorText = document.getElementById('error-text');
+
+        let receitaAtual = null;
+
+        // Adiciona novos inputs com efeito Smooth Transition de Fade-In
+        function adicionarInput() {
+            const totalInputs = containerInputs.querySelectorAll('.ingrediente-input').length + 1;
+            
+            const wrapper = document.createElement('div');
+            wrapper.className = 'flex gap-2 items-center opacity-0 transform translate-y-2 transition-all duration-300 relative';
+            
+            const numSpan = document.createElement('span');
+            numSpan.className = 'absolute inset-y-0 left-0 flex items-center pl-3.5 text-xs font-bold text-slate-400 select-none';
+            numSpan.text_content = totalInputs;
+            numSpan.innerText = totalInputs;
+
+            const novoInput = document.createElement('input');
+            novoInput.type = 'text';
+            novoInput.placeholder = `Ingrediente ${totalInputs}`;
+            novoInput.className = 'ingrediente-input w-full pl-9 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-amber-500 focus:bg-white focus:border-amber-500 focus:outline-none transition-all duration-300 text-sm font-medium shadow-inner';
+            
+            const btnDeletar = document.createElement('button');
+            btnDeletar.type = 'button';
+            btnDeletar.innerHTML = '✕';
+            btnDeletar.className = 'bg-slate-50 hover:bg-red-50 hover:text-red-500 text-slate-400 font-bold w-10 h-10 rounded-xl transition-all duration-200 flex items-center justify-center flex-shrink-0 border border-slate-200/80 text-xs active:scale-90';
+            
+            btnDeletar.onclick = function() {
+                wrapper.classList.add('opacity-0', 'translate-x-4');
+                setTimeout(() => {
+                    wrapper.remove();
+                    reorganizarPlaceholders();
+                }, 300);
+            };
+            
+            wrapper.appendChild(numSpan);
+            wrapper.appendChild(novoInput);
+            wrapper.appendChild(btnDeletar);
+            containerInputs.appendChild(wrapper);
+
+            // Trigger animado para renderização suave
+            setTimeout(() => {
+                wrapper.classList.remove('opacity-0', 'translate-y-2');
+            }, 20);
+        }
+
+        function reorganizarPlaceholders() {
+            const wrappers = containerInputs.querySelectorAll('#inputs-container > div');
+            wrappers.forEach((div, index) => {
+                const span = div.querySelector('span');
+                const input = div.querySelector('input');
+                if (span) span.innerText = index + 1;
+                if (input) input.placeholder = `Ingrediente ${index + 1}`;
+            });
+        }
+
+        async function gerarReceita(event) {
+            event.preventDefault(); 
+            const inputs = document.querySelectorAll('.ingrediente-input');
+            const listaIngredientes = Array.from(inputs)
+                                           .map(i => i.value.trim())
+                                           .filter(valor => valor !== "");
+
+            errorContainer.classList.add('hidden');
+            resultadoContainer.classList.remove('animate-fade-in-up');
+            resultadoContainer.classList.add('hidden');
+            placeholderReceita.classList.remove('hidden');
+            
+            spinner.classList.remove('hidden');
+            btnEnviar.disabled = true;
+            btnEnviar.classList.add('opacity-80', 'cursor-not-allowed');
+
+            try {
+                const response = await fetch(API_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ ingredientes: listaIngredientes })
+                });
+
+                const data = await response.json();
+
+                if (data.status === "success") {
+                    receitaAtual = data.dados_receita;
+                    exibirReceita(data.dados_receita);
+                } else {
+                    mostrarErro(data.message || "Ocorreu um erro ao processar a requisição.");
+                }
+            } catch (error) {
+                mostrarErro("Não foi possível conectar à API. Verifique o servidor.");
+            } disable_loading_state: {
+                spinner.classList.add('hidden');
+                btnEnviar.disabled = false;
+                btnEnviar.classList.remove('opacity-80', 'cursor-not-allowed');
+            }
+        }
+
+        function exibirReceita(receita) {
+            placeholderReceita.classList.add('hidden');
+            
+            document.getElementById('rec-titulo').innerText = receita.nome_da_receita;
+            document.getElementById('rec-tempo').innerText = receita.tempo_de_preparo;
+            document.getElementById('rec-porcoes').innerText = receita.porcoes;
+
+            const ulIngredientes = document.getElementById('rec-ingredientes');
+            ulIngredientes.innerHTML = "";
+            receita.ingredientes.forEach((ing, index) => {
+                const li = document.createElement('li');
+                li.className = "flex items-start gap-2 text-slate-700 bg-slate-50/80 p-2.5 rounded-xl border border-slate-100 transition-all duration-300 hover:bg-slate-100/70";
+                li.innerHTML = `
+                    <input type="checkbox" id="ing-${index}" class="check-item mt-1 rounded text-amber-500 focus:ring-amber-400 accent-amber-500 cursor-pointer h-4 w-4 transition-all"> 
+                    <span class="cursor-pointer select-none">${ing}</span>
+                `;
+                ulIngredientes.appendChild(li);
+            });
+
+            const olPreparo = document.getElementById('rec-preparo');
+            olPreparo.innerHTML = "";
+            receita.modo_de_preparo.forEach((passo, idx) => {
+                const li = document.createElement('li');
+                li.className = "flex gap-3 items-start bg-slate-50/50 p-4 rounded-xl border border-slate-100 transition-all duration-300 hover:bg-slate-50";
+                li.innerHTML = `
+                    <span class="flex-shrink-0 w-6 h-6 bg-amber-500 text-white font-bold text-xs rounded-lg flex items-center justify-center mt-0.5 shadow-sm">
+                        ${idx + 1}
+                    </span> 
+                    <span class="text-slate-700 leading-relaxed">${passo}</span>
+                `;
+                olPreparo.appendChild(li);
+            });
+
+            // Ativa a animação Custom CSS de entrada controlada
+            resultadoContainer.classList.remove('hidden');
+            resultadoContainer.classList.add('animate-fade-in-up');
+        }
+
+        function mostrarErro(mensagem) {
+            errorText.innerText = mensagem;
+            errorContainer.classList.remove('hidden');
+        }
+
+        function compartilharWhatsApp() {
+            if (!receitaAtual) return;
+            const texto = ` *Olha essa receita que gerei no Chef AI!* \n\n*Prato:* ${receitaAtual.nome_da_receita}\n⏱️ *Tempo:* ${receitaAtual.tempo_de_preparo}\n🍽️ *Rendimento:* ${receitaAtual.porcoes}\n\nEspero que goste!`;
+            const urlCompartilhar = `https://api.whatsapp.com/send?text=${encodeURIComponent(texto)}`;
+            window.open(urlCompartilhar, '_blank');
+        }
+
+        function copiarReceitaText() {
+            if (!receitaAtual) return;
+
+            const ingredientesStr = receitaAtual.ingredientes.map(i => `- ${i}`).join('\n');
+            const preparoStr = receitaAtual.modo_de_preparo.map((p, index) => `${index + 1}. ${p}`).join('\n');
+            const textoCompleto = `🍳 RECEITA: ${receitaAtual.nome_da_receita}\n⏱️ Tempo: ${receitaAtual.tempo_de_preparo} | 🍽️ Rendimento: ${receitaAtual.porcoes}\n\n📋 INGREDIENTES:\n${ingredientesStr}\n\n👨‍🍳 MODO DE PREPARO:\n${preparoStr}`;
+
+            navigator.clipboard.writeText(textoCompleto).then(() => {
+                const btnText = document.getElementById('btn-copiar-text');
+                const btnBox = document.getElementById('btn-copiar');
+                
+                btnText.innerText = "Copiado! ✓";
+                btnBox.classList.add('bg-emerald-50', 'text-emerald-600', 'border-emerald-200');
+                
+                setTimeout(() => {
+                    btnText.innerText = "Copiar Texto";
+                    btnBox.classList.remove('bg-emerald-50', 'text-emerald-600', 'border-emerald-200');
+                }, 2000);
+            });
+        }
+
+        function reiniciarFormulario() {
+            receitaAtual = null;
+            containerInputs.innerHTML = `
+                <div class="relative">
+                    <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 text-xs font-bold text-slate-400 select-none">1</span>
+                    <input type="text" placeholder="Primeiro ingrediente" required class="ingrediente-input w-full pl-9 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-amber-500 focus:bg-white focus:border-amber-500 focus:outline-none transition-all duration-150 text-sm font-medium">
+                </div>
+                <div class="relative">
+                    <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 text-xs font-bold text-slate-400 select-none">2</span>
+                    <input type="text" placeholder="Segundo ingrediente" required class="ingrediente-input w-full pl-9 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-amber-500 focus:bg-white focus:border-amber-500 focus:outline-none transition-all duration-150 text-sm font-medium">
+                </div>
+                <div class="relative">
+                    <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 text-xs font-bold text-slate-400 select-none">3</span>
+                    <input type="text" placeholder="Terceiro ingrediente" required class="ingrediente-input w-full pl-9 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-amber-500 focus:bg-white focus:border-amber-500 focus:outline-none transition-all duration-150 text-sm font-medium">
+                </div>
+            `;
+            resultadoContainer.classList.add('hidden');
+            errorContainer.classList.add('hidden');
+            placeholderReceita.classList.remove('hidden');
+        }
+    </script>
+</body>
+</html>
